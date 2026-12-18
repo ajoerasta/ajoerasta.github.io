@@ -10,11 +10,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<style>html{color-scheme:dark;background:#0e1013}body{margin:0}</style>
+<style>html{color-scheme:dark;background:#0e1013}body{margin:0}[hidden]{display:none!important}</style>
 </head>
 <body>
 <title>Kalkulator gelap</title>
-<meta name="claude:search" content="Kalkulator layar penuh bertema gelap untuk HP. Ada tombol 00 dan 000, ekspresi di atas dan hasil langsung muncul di kanan bawah tanpa tombol sama dengan. Tampilannya mirip kalkulator bawaan Android.">
+<meta name="claude:search" content="Kalkulator layar penuh bertema gelap untuk HP. Ada tombol 00 dan 000, ekspresi di atas dan hasil langsung muncul di kanan bawah selagi mengetik, ditambah tombol sama dengan. Tampilannya mirip kalkulator bawaan Android. Ada riwayat hitungan yang tersimpan di perangkat.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500&display=swap">
@@ -50,25 +50,30 @@
     touch-action: manipulation;
   }
   .screen {
+    position: relative;
     flex: 1;
     min-height: 0;
     display: flex;
     flex-direction: column;
     justify-content: flex-end;
-    padding: 12px 6px 20px;
+    padding: 60px 6px 20px;
     gap: 6px;
   }
   .expr {
-    display: flex;
-    overflow-x: auto;
+    flex: 0 1 auto;
+    min-height: 0;
+    overflow-y: auto;
     scrollbar-width: none;
+    text-align: right;
+    white-space: normal;
+    overflow-wrap: anywhere;
     font-weight: 300;
     font-size: 56px;
     line-height: 1.15;
     font-variant-numeric: tabular-nums;
   }
   .expr::-webkit-scrollbar { display: none; }
-  .expr span { margin-left: auto; white-space: nowrap; }
+  .expr span { display: block; }
   .result {
     text-align: right;
     font-size: 34px;
@@ -82,11 +87,64 @@
     text-overflow: ellipsis;
   }
   .result.has { cursor: pointer; }
+  .hist-btn {
+    position: absolute;
+    top: 10px;
+    right: 2px;
+    width: 48px;
+    height: 48px;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: var(--dim);
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+  }
+  .hist-btn:active { background: var(--key); }
+  .hist-btn:focus-visible, .history button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .history {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    padding: env(safe-area-inset-top, 0px) max(16px, env(safe-area-inset-right, 0px)) env(safe-area-inset-bottom, 0px) max(16px, env(safe-area-inset-left, 0px));
+  }
+  .history[hidden] { display: none; }
+  .h-head { display: flex; align-items: center; gap: 8px; padding: 10px 0; }
+  .h-head h1 { flex: 1; margin: 0; font: 400 22px/1.2 var(--font); }
+  .h-head button { background: none; border: 0; color: var(--accent); font: 500 15px var(--font); padding: 12px 10px; border-radius: 12px; cursor: pointer; }
+  .h-head .h-back { font-size: 26px; color: var(--fg); padding: 6px 12px; }
+  .h-head button:active { background: var(--key); }
+  .h-list { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: 12px; }
+  .h-day { margin: 18px 0 4px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
+  .h-item { padding: 8px 0 12px; border-bottom: 1px solid var(--key); }
+  .h-row { display: flex; align-items: baseline; gap: 12px; }
+  .h-time { font-size: 12px; color: var(--dim); font-variant-numeric: tabular-nums; }
+  .h-list .he, .h-list .hr {
+    display: block;
+    background: none;
+    border: 0;
+    margin: 0;
+    padding: 2px 0;
+    text-align: right;
+    font-family: var(--font);
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+  .h-list .he { flex: 1; min-width: 0; font-size: 20px; font-weight: 300; color: var(--dim); }
+  .h-list .hr { width: 100%; font-size: 32px; font-weight: 300; color: var(--fg); }
+  .h-empty { margin: 48px 0; text-align: center; color: var(--dim); font-size: 16px; line-height: 1.5; }
+  .h-foot { padding: 10px 0 14px; text-align: center; font-size: 12px; color: var(--dim); }
   .keys {
-    flex: 0 0 64%;
+    flex: 0 0 60%;
     display: grid;
     grid-template-columns: repeat(4, 1fr);
-    grid-template-rows: repeat(6, 1fr);
+    grid-template-rows: repeat(5, 1fr);
     gap: 10px;
   }
   .keys button {
@@ -106,9 +164,11 @@
   .keys .clear { color: var(--danger); }
   .keys .op { background: var(--key-op); color: var(--accent); font-size: 32px; }
   .keys .multi { font-size: 24px; }
-  .keys .eq { grid-column: 1 / -1; background: var(--accent); color: #0b1a33; font-size: 34px; font-weight: 500; }
+  .keys .zero { position: relative; -webkit-touch-callout: none; }
+  .keys .zero .sub { position: absolute; top: 12px; right: 16px; font-size: 18px; line-height: 1; color: var(--dim); }
+  .keys .eq { background: var(--accent); color: #0b1a33; font-size: 34px; font-weight: 500; }
   @media (orientation: landscape) and (max-height: 520px) {
-    .keys { flex-basis: 76%; gap: 6px; }
+    .keys { flex-basis: 70%; gap: 6px; }
     .keys button { border-radius: 16px; font-size: 20px; }
     .expr { font-size: 36px; }
     .result { font-size: 22px; }
@@ -116,39 +176,50 @@
   @media (prefers-reduced-motion: reduce) { .keys button { transition: none; } }
 </style>
 
-<main class="screen" aria-live="polite">
+<main class="screen">
+  <button class="hist-btn" id="histBtn" aria-label="Riwayat">
+    <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 7v5l3 2"/></svg>
+  </button>
   <div class="expr" id="expr"><span id="exprText">0</span></div>
   <div class="result" id="result" role="button" aria-label="Pakai hasil"></div>
 </main>
 
 <div class="keys" id="keys">
   <button class="fn clear" data-k="C" aria-label="Hapus semua">C</button>
-  <button class="fn" data-k="⌫" aria-label="Hapus satu">⌫</button>
-  <button class="fn" data-k="%">%</button>
   <button class="op" data-k="÷" aria-label="Bagi">÷</button>
+  <button class="op" data-k="×" aria-label="Kali">×</button>
+  <button class="fn" data-k="%">%</button>
 
   <button data-k="7">7</button>
   <button data-k="8">8</button>
   <button data-k="9">9</button>
-  <button class="op" data-k="×" aria-label="Kali">×</button>
+  <button class="op" data-k="-" aria-label="Kurang">−</button>
 
   <button data-k="4">4</button>
   <button data-k="5">5</button>
   <button data-k="6">6</button>
-  <button class="op" data-k="-" aria-label="Kurang">−</button>
+  <button class="op" data-k="+" aria-label="Tambah">+</button>
 
   <button data-k="1">1</button>
   <button data-k="2">2</button>
   <button data-k="3">3</button>
-  <button class="op" data-k="+" aria-label="Tambah">+</button>
+  <button class="fn" data-k="⌫" aria-label="Hapus satu">⌫</button>
 
   <button class="multi" data-k="00">00</button>
-  <button data-k="0">0</button>
   <button class="multi" data-k="000">000</button>
-  <button data-k=",">,</button>
-
+  <button class="zero" data-k="0" aria-label="Nol. Tahan untuk koma">0<span class="sub" aria-hidden="true">,</span></button>
   <button class="eq" data-k="=" aria-label="Sama dengan">=</button>
 </div>
+
+<section class="history" id="history" hidden aria-label="Riwayat hitungan">
+  <header class="h-head">
+    <button class="h-back" id="histClose" aria-label="Tutup riwayat">←</button>
+    <h1>Riwayat</h1>
+    <button id="histClear">Hapus semua</button>
+  </header>
+  <div class="h-list" id="histList"></div>
+  <div class="h-foot">Kalkulator v1.1</div>
+</section>
 
 <script>
 const OPS = '+-×÷';
@@ -283,9 +354,37 @@ function currentResult() {
   }
 }
 
+const HKEY = 'kalkulator.history.v1';
+let calcHistory = [];
+
+function loadHistory() {
+  try {
+    const v = JSON.parse(localStorage.getItem(HKEY) || '[]');
+    if (Array.isArray(v)) {
+      calcHistory = v.filter(x => x && typeof x.e === 'string' && typeof x.r === 'string').slice(0, 200);
+    }
+  } catch (e) { calcHistory = []; }
+}
+
+function saveHistory() {
+  try { localStorage.setItem(HKEY, JSON.stringify(calcHistory)); } catch (e) {}
+}
+
+function addHistory(e, r) {
+  const last = calcHistory[0];
+  if (last && last.e === e && last.r === r) return;
+  calcHistory.unshift({ e, r, t: Date.now() });
+  if (calcHistory.length > 200) calcHistory.length = 200;
+  saveHistory();
+}
+
 function useResult() {
   const r = currentResult();
-  if (r.raw !== null) { expr = r.raw; render(); }
+  if (r.raw !== null) {
+    if (!/[+\-×÷]$/.test(expr)) addHistory(expr, r.raw);
+    expr = r.raw;
+    render();
+  }
 }
 
 if (typeof document !== 'undefined') {
@@ -297,15 +396,16 @@ if (typeof document !== 'undefined') {
     let size = 56;
     if (window.matchMedia('(orientation: landscape) and (max-height: 520px)').matches) size = 36;
     exprBox.style.fontSize = size + 'px';
-    while (exprText.offsetWidth > exprBox.clientWidth && size > 28) {
-      size -= 2;
+    // Ekspresi turun ke baris baru dan tumbuh ke atas. Hurufnya mengecil sampai seluruh ekspresi muat di area layar.
+    while (size > 14 && exprText.offsetHeight > exprBox.clientHeight + 1) {
+      size -= 1;
       exprBox.style.fontSize = size + 'px';
     }
-    exprBox.scrollLeft = exprBox.scrollWidth;
+    exprBox.scrollTop = exprBox.scrollHeight;
   }
 
   function render() {
-    exprText.textContent = display(expr) || '0';
+    exprText.textContent = (display(expr) || '0').replace(/([+−×÷])/g, '\u200B$1');
     const r = currentResult();
     resultEl.textContent = r.text;
     resultEl.classList.toggle('has', r.raw !== null);
@@ -317,13 +417,159 @@ if (typeof document !== 'undefined') {
   document.getElementById('keys').addEventListener('click', (ev) => {
     const b = ev.target.closest('button');
     if (!b) return;
+    // Tombol 0 ditangani lewat sentuhan (tap = 0, tahan = koma). Klik dari keyboard (detail 0) tetap jalan.
+    if (b.dataset.k === '0' && ev.detail !== 0) return;
     try { navigator.vibrate && navigator.vibrate(8); } catch (e) {}
     press(b.dataset.k);
   });
+  document.getElementById('keys').addEventListener('contextmenu', (ev) => ev.preventDefault());
   resultEl.addEventListener('click', useResult);
+
+  // Tombol 0: tap menulis 0, tahan sekitar setengah detik menulis koma.
+  const zeroBtn = document.querySelector('.keys button[data-k="0"]');
+  let zeroTimer = null, zeroLong = false, zeroDown = false;
+  function zeroCancel() { clearTimeout(zeroTimer); zeroTimer = null; zeroDown = false; }
+  zeroBtn.addEventListener('pointerdown', (ev) => {
+    if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+    zeroDown = true;
+    zeroLong = false;
+    clearTimeout(zeroTimer);
+    zeroTimer = setTimeout(() => {
+      zeroLong = true;
+      zeroTimer = null;
+      try { navigator.vibrate && navigator.vibrate(18); } catch (e) {}
+      press(',');
+    }, 450);
+  });
+  zeroBtn.addEventListener('pointerup', () => {
+    if (!zeroDown) return;
+    const wasLong = zeroLong;
+    zeroCancel();
+    if (!wasLong) {
+      try { navigator.vibrate && navigator.vibrate(8); } catch (e) {}
+      press('0');
+    }
+  });
+  zeroBtn.addEventListener('pointerleave', zeroCancel);
+  zeroBtn.addEventListener('pointercancel', zeroCancel);
+
+  // Riwayat
+  const histEl = document.getElementById('history');
+  const histList = document.getElementById('histList');
+  const clearBtn = document.getElementById('histClear');
+  let clearTimer = null;
+
+  function dayLabel(ts) {
+    const d = new Date(ts), n = new Date(), y = new Date(n);
+    y.setDate(n.getDate() - 1);
+    if (d.toDateString() === n.toDateString()) return 'Hari ini';
+    if (d.toDateString() === y.toDateString()) return 'Kemarin';
+    return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+  }
+
+  function renderHistory() {
+    histList.textContent = '';
+    if (!calcHistory.length) {
+      const p = document.createElement('p');
+      p.className = 'h-empty';
+      p.textContent = 'Belum ada riwayat. Tekan = untuk menyimpan hitungan.';
+      histList.appendChild(p);
+      return;
+    }
+    let cur = '';
+    calcHistory.forEach((h, i) => {
+      const lab = dayLabel(h.t);
+      if (lab !== cur) {
+        cur = lab;
+        const day = document.createElement('div');
+        day.className = 'h-day';
+        day.textContent = lab;
+        histList.appendChild(day);
+      }
+      const item = document.createElement('div');
+      item.className = 'h-item';
+      const row = document.createElement('div');
+      row.className = 'h-row';
+      const time = document.createElement('span');
+      time.className = 'h-time';
+      time.textContent = new Date(h.t).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+      const he = document.createElement('button');
+      he.className = 'he';
+      he.dataset.i = String(i);
+      he.textContent = display(h.e);
+      row.appendChild(time);
+      row.appendChild(he);
+      const hr = document.createElement('button');
+      hr.className = 'hr';
+      hr.dataset.i = String(i);
+      hr.textContent = fmtNum(Number(h.r));
+      item.appendChild(row);
+      item.appendChild(hr);
+      histList.appendChild(item);
+    });
+  }
+
+  function resetClear() {
+    clearTimeout(clearTimer);
+    clearBtn.textContent = 'Hapus semua';
+    clearBtn.dataset.armed = '';
+  }
+
+  function openHistory() {
+    renderHistory();
+    resetClear();
+    histEl.hidden = false;
+    histList.scrollTop = 0;
+  }
+
+  function closeHistory() {
+    histEl.hidden = true;
+    resetClear();
+  }
+
+  histList.addEventListener('click', (ev) => {
+    const b = ev.target.closest('button');
+    if (!b) return;
+    const h = calcHistory[Number(b.dataset.i)];
+    if (!h) return;
+    expr = b.classList.contains('he') ? h.e : h.r;
+    closeHistory();
+    render();
+  });
+
+  clearBtn.addEventListener('click', () => {
+    if (clearBtn.dataset.armed === '1') {
+      calcHistory = [];
+      saveHistory();
+      resetClear();
+      renderHistory();
+    } else {
+      clearBtn.dataset.armed = '1';
+      clearBtn.textContent = 'Yakin hapus?';
+      clearTimer = setTimeout(resetClear, 3000);
+    }
+  });
+
+  document.getElementById('histBtn').addEventListener('click', openHistory);
+  document.getElementById('histClose').addEventListener('click', closeHistory);
+
+  // Geser ke bawah di layar hitung untuk membuka riwayat
+  const screenEl = document.querySelector('.screen');
+  let sx = 0, sy = 0;
+  screenEl.addEventListener('touchstart', (ev) => {
+    sx = ev.touches[0].clientX;
+    sy = ev.touches[0].clientY;
+  }, { passive: true });
+  screenEl.addEventListener('touchend', (ev) => {
+    const t = ev.changedTouches[0];
+    if (t.clientY - sy > 80 && Math.abs(t.clientX - sx) < 50) openHistory();
+  }, { passive: true });
+
+  loadHistory();
 
   window.addEventListener('keydown', (ev) => {
     const k = ev.key;
+    if (!histEl.hidden) { if (k === 'Escape') closeHistory(); return; }
     if (/^[0-9]$/.test(k)) press(k);
     else if (k === '.' || k === ',') press(',');
     else if (k === '+' || k === '-') press(k);

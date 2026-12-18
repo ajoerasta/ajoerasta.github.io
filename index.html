@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0e1013">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>html{color-scheme:dark;background:#0e1013}body{margin:0}</style>
+</head>
+<body>
+<title>Kalkulator gelap</title>
+<meta name="claude:search" content="Kalkulator layar penuh bertema gelap untuk HP. Ada tombol 00 dan 000, ekspresi di atas dan hasil langsung muncul di kanan bawah tanpa tombol sama dengan. Tampilannya mirip kalkulator bawaan Android.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500&display=swap">
+<style>
+  /* Layout: satu layar penuh. Layar hitung di atas rata kanan-bawah, keypad 4x5 di bawah. */
+  :root {
+    --bg: #0e1013;
+    --key: #1d2128;
+    --key-fn: #2a2f39;
+    --key-op: #25324a;
+    --fg: #eef1f6;
+    --dim: #8c95a4;
+    --accent: #a8c7fa;
+    --danger: #ff9b92;
+    --font: 'Roboto', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    color-scheme: dark;
+  }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font);
+    display: flex;
+    flex-direction: column;
+    padding-block: 0 12px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+  .screen {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    padding: 12px 6px 20px;
+    gap: 6px;
+  }
+  .expr {
+    display: flex;
+    overflow-x: auto;
+    scrollbar-width: none;
+    font-weight: 300;
+    font-size: 56px;
+    line-height: 1.15;
+    font-variant-numeric: tabular-nums;
+  }
+  .expr::-webkit-scrollbar { display: none; }
+  .expr span { margin-left: auto; white-space: nowrap; }
+  .result {
+    text-align: right;
+    font-size: 34px;
+    font-weight: 300;
+    line-height: 1.3;
+    min-height: 1.3em;
+    color: var(--dim);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .result.has { cursor: pointer; }
+  .keys {
+    flex: 0 0 64%;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    grid-template-rows: repeat(6, 1fr);
+    gap: 10px;
+  }
+  .keys button {
+    border: 0;
+    border-radius: 26px;
+    background: var(--key);
+    color: var(--fg);
+    font: 400 28px/1 var(--font);
+    cursor: pointer;
+    padding: 0;
+    min-width: 0;
+    transition: transform .06s ease, filter .06s ease;
+  }
+  .keys button:active { transform: scale(.96); filter: brightness(1.5); }
+  .keys button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .keys .fn { background: var(--key-fn); font-size: 24px; }
+  .keys .clear { color: var(--danger); }
+  .keys .op { background: var(--key-op); color: var(--accent); font-size: 32px; }
+  .keys .multi { font-size: 24px; }
+  .keys .eq { grid-column: 1 / -1; background: var(--accent); color: #0b1a33; font-size: 34px; font-weight: 500; }
+  @media (orientation: landscape) and (max-height: 520px) {
+    .keys { flex-basis: 76%; gap: 6px; }
+    .keys button { border-radius: 16px; font-size: 20px; }
+    .expr { font-size: 36px; }
+    .result { font-size: 22px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .keys button { transition: none; } }
+</style>
+
+<main class="screen" aria-live="polite">
+  <div class="expr" id="expr"><span id="exprText">0</span></div>
+  <div class="result" id="result" role="button" aria-label="Pakai hasil"></div>
+</main>
+
+<div class="keys" id="keys">
+  <button class="fn clear" data-k="C" aria-label="Hapus semua">C</button>
+  <button class="fn" data-k="⌫" aria-label="Hapus satu">⌫</button>
+  <button class="fn" data-k="%">%</button>
+  <button class="op" data-k="÷" aria-label="Bagi">÷</button>
+
+  <button data-k="7">7</button>
+  <button data-k="8">8</button>
+  <button data-k="9">9</button>
+  <button class="op" data-k="×" aria-label="Kali">×</button>
+
+  <button data-k="4">4</button>
+  <button data-k="5">5</button>
+  <button data-k="6">6</button>
+  <button class="op" data-k="-" aria-label="Kurang">−</button>
+
+  <button data-k="1">1</button>
+  <button data-k="2">2</button>
+  <button data-k="3">3</button>
+  <button class="op" data-k="+" aria-label="Tambah">+</button>
+
+  <button class="multi" data-k="00">00</button>
+  <button data-k="0">0</button>
+  <button class="multi" data-k="000">000</button>
+  <button data-k=",">,</button>
+
+  <button class="eq" data-k="=" aria-label="Sama dengan">=</button>
+</div>
+
+<script>
+const OPS = '+-×÷';
+let expr = '';
+
+function tokenize(s) {
+  const t = [];
+  let i = 0, neg = false;
+  while (i < s.length) {
+    const c = s[i];
+    if (/[0-9.]/.test(c)) {
+      let j = i;
+      while (j < s.length && /[0-9.]/.test(s[j])) j++;
+      let v = parseFloat(s.slice(i, j));
+      if (neg) { v = -v; neg = false; }
+      let pct = false;
+      if (s[j] === '%') { pct = true; j++; }
+      t.push({ k: 'n', v, pct });
+      i = j;
+    } else if (c === '-' && (t.length === 0 || (t[t.length - 1].k === 'o' && '×÷'.includes(t[t.length - 1].v)))) {
+      neg = true; i++;
+    } else if (OPS.includes(c)) {
+      t.push({ k: 'o', v: c }); i++;
+    } else i++;
+  }
+  return t;
+}
+
+function evaluate(s) {
+  const t = tokenize(s);
+  while (t.length && t[t.length - 1].k === 'o') t.pop();
+  if (!t.length || t[0].k !== 'n') return null;
+  let total = 0, sign = 1, i = 0, first = true;
+  while (i < t.length) {
+    const f = [{ op: null, n: t[i] }];
+    i++;
+    while (i < t.length && (t[i].v === '×' || t[i].v === '÷')) {
+      f.push({ op: t[i].v, n: t[i + 1] });
+      i += 2;
+    }
+    let val;
+    if (f.length === 1 && f[0].n.pct && !first) {
+      val = total * f[0].n.v / 100;
+    } else {
+      val = f[0].n.pct ? f[0].n.v / 100 : f[0].n.v;
+      for (let q = 1; q < f.length; q++) {
+        const x = f[q].n.pct ? f[q].n.v / 100 : f[q].n.v;
+        if (f[q].op === '×') val *= x;
+        else { if (x === 0) throw new Error('div0'); val /= x; }
+      }
+    }
+    total += sign * val;
+    first = false;
+    if (i < t.length) { sign = t[i].v === '-' ? -1 : 1; i++; }
+  }
+  return +total.toPrecision(12);
+}
+
+function group(i) { return i.replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+
+function fmtNum(n) {
+  if (!isFinite(n)) return 'Error';
+  if (n !== 0 && (Math.abs(n) >= 1e15 || Math.abs(n) < 1e-6)) {
+    return n.toExponential(6).replace(/\.?0+e/, 'e').replace('.', ',').replace('-', '−');
+  }
+  let s = String(n);
+  const neg = s[0] === '-';
+  if (neg) s = s.slice(1);
+  const [i, f] = s.split('.');
+  return (neg ? '−' : '') + group(i) + (f ? ',' + f : '');
+}
+
+function display(e) {
+  return e
+    .replace(/(\d+)(\.(\d*))?/g, (m, i, dot, f) => group(i) + (dot ? ',' + f : ''))
+    .replace(/-/g, '−');
+}
+
+function curNum() { const m = expr.match(/[0-9.]*$/); return m ? m[0] : ''; }
+
+function press(k) {
+  if (k === '=') { useResult(); return; }
+  if (/^\d+$/.test(k)) {
+    if (expr.endsWith('%')) expr += '×';
+    const c = curNum();
+    if (k.length > 1 || k === '0') {
+      if (c === '0') return;
+      if (c === '') { expr += '0'; return finish(); }
+    } else if (c === '0') {
+      expr = expr.slice(0, -1);
+    }
+    if (c.replace('.', '').length + k.length > 15) return;
+    expr += k;
+  } else if (k === ',') {
+    if (expr.endsWith('%')) expr += '×';
+    const c = curNum();
+    if (c.includes('.')) return;
+    expr += c === '' ? '0.' : '.';
+  } else if (k === '%') {
+    if (/[0-9.]$/.test(expr)) {
+      if (expr.endsWith('.')) expr = expr.slice(0, -1);
+      expr += '%';
+    }
+  } else if (OPS.includes(k)) {
+    if (expr === '') { if (k === '-') expr = '-'; return finish(); }
+    if (expr === '-') return;
+    if (expr.endsWith('.')) expr = expr.slice(0, -1);
+    const last = expr.slice(-1);
+    if (OPS.includes(last)) {
+      if (k === '-' && '×÷'.includes(last)) expr += '-';
+      else expr = expr.replace(/[+\-×÷]+$/, '') + k;
+    } else expr += k;
+  } else if (k === 'C') {
+    expr = '';
+  } else if (k === '⌫') {
+    expr = expr.slice(0, -1);
+  }
+  finish();
+}
+
+function finish() { if (typeof document !== 'undefined') render(); }
+
+function currentResult() {
+  if (!/.[+\-×÷%]/.test(expr)) return { text: '', raw: null };
+  try {
+    const r = evaluate(expr);
+    if (r === null) return { text: '', raw: null };
+    const s = String(r);
+    return { text: fmtNum(r), raw: s.includes('e') ? null : s };
+  } catch (e) {
+    return { text: 'Tidak bisa dibagi nol', raw: null };
+  }
+}
+
+function useResult() {
+  const r = currentResult();
+  if (r.raw !== null) { expr = r.raw; render(); }
+}
+
+if (typeof document !== 'undefined') {
+  const exprBox = document.getElementById('expr');
+  const exprText = document.getElementById('exprText');
+  const resultEl = document.getElementById('result');
+
+  function fit() {
+    let size = 56;
+    if (window.matchMedia('(orientation: landscape) and (max-height: 520px)').matches) size = 36;
+    exprBox.style.fontSize = size + 'px';
+    while (exprText.offsetWidth > exprBox.clientWidth && size > 28) {
+      size -= 2;
+      exprBox.style.fontSize = size + 'px';
+    }
+    exprBox.scrollLeft = exprBox.scrollWidth;
+  }
+
+  function render() {
+    exprText.textContent = display(expr) || '0';
+    const r = currentResult();
+    resultEl.textContent = r.text;
+    resultEl.classList.toggle('has', r.raw !== null);
+    fit();
+  }
+  window.render = render;
+  window.addEventListener('resize', fit);
+
+  document.getElementById('keys').addEventListener('click', (ev) => {
+    const b = ev.target.closest('button');
+    if (!b) return;
+    try { navigator.vibrate && navigator.vibrate(8); } catch (e) {}
+    press(b.dataset.k);
+  });
+  resultEl.addEventListener('click', useResult);
+
+  window.addEventListener('keydown', (ev) => {
+    const k = ev.key;
+    if (/^[0-9]$/.test(k)) press(k);
+    else if (k === '.' || k === ',') press(',');
+    else if (k === '+' || k === '-') press(k);
+    else if (k === '*' || k === 'x') press('×');
+    else if (k === '/') { ev.preventDefault(); press('÷'); }
+    else if (k === '%') press('%');
+    else if (k === 'Backspace') press('⌫');
+    else if (k === 'Escape' || k === 'c' || k === 'C') press('C');
+    else if (k === 'Enter' || k === '=') { ev.preventDefault(); useResult(); }
+  });
+
+  // Layar penuh: browser hanya mengizinkannya setelah satu sentuhan pertama.
+  function goFull() {
+    const el = document.documentElement;
+    if (document.fullscreenElement || document.webkitFullscreenElement) return;
+    const req = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (!req) return;
+    try {
+      const p = req.call(el, { navigationUI: 'hide' });
+      if (p && p.then) p.then(() => {
+        try { screen.orientation.lock('portrait').catch(() => {}); } catch (e) {}
+      }).catch(() => {});
+    } catch (e) {}
+  }
+  window.addEventListener('pointerdown', goFull, { once: true });
+
+  render();
+}
+
+if (typeof module !== 'undefined') module.exports = { evaluate, fmtNum, display };
+</script>
+
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function () {
+    navigator.serviceWorker.register('sw.js').catch(function () {});
+  });
+}
+</script>
+</body>
+</html>

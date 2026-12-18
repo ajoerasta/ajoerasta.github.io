@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "io.github.ajoerasta.calculator",
+        "sha256_cert_fingerprints": ["B6:3B:31:44:D4:E7:4F:A7:B3:95:B9:28:1D:DC:BB:11:D7:9D:FC:C0:CF:D7:A4:CC:10:23:A9:51:EE:E4:6E:8F"]
+      }
+    }]

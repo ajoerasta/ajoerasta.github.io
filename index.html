@@ -14,7 +14,7 @@
 </head>
 <body>
 <title>Kalkulator gelap</title>
-<meta name="claude:search" content="Kalkulator layar penuh bertema gelap untuk HP. Ada tombol 00 dan 000, ekspresi di atas dan hasil langsung muncul di kanan bawah selagi mengetik, ditambah tombol sama dengan. Tampilannya mirip kalkulator bawaan Android. Ada riwayat hitungan yang tersimpan di perangkat.">
+<meta name="claude:search" content="Kalkulator layar penuh bertema gelap untuk HP. Ada tombol 00 dan 000, ekspresi di atas dan hasil langsung muncul di kanan bawah selagi mengetik, ditambah tombol sama dengan. Tampilannya mirip kalkulator bawaan Android. Ada riwayat hitungan yang tersimpan di perangkat. Ketuk ekspresi untuk memindah kursor dan mengedit di tengah.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500&display=swap">
@@ -60,9 +60,12 @@
     gap: 6px;
   }
   .expr {
-    flex: 0 1 auto;
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
     min-height: 0;
     overflow-y: auto;
+    cursor: text;
     scrollbar-width: none;
     text-align: right;
     white-space: normal;
@@ -73,7 +76,10 @@
     font-variant-numeric: tabular-nums;
   }
   .expr::-webkit-scrollbar { display: none; }
-  .expr span { display: block; }
+  .expr #exprText { display: block; margin-top: auto; }
+  .caret { display: inline-block; width: 0; height: .95em; position: relative; vertical-align: -.1em; pointer-events: none; }
+  .caret::after { content: ""; position: absolute; left: -1px; top: 0; width: 2px; height: 100%; background: var(--accent); border-radius: 1px; animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
   .result {
     text-align: right;
     font-size: 34px;
@@ -173,7 +179,7 @@
     .expr { font-size: 36px; }
     .result { font-size: 22px; }
   }
-  @media (prefers-reduced-motion: reduce) { .keys button { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { .keys button { transition: none; } .caret::after { animation: none; } }
 </style>
 
 <main class="screen">
@@ -224,6 +230,7 @@
 <script>
 const OPS = '+-×÷';
 let expr = '';
+let pos = 0;
 
 function tokenize(s) {
   const t = [];
@@ -298,45 +305,98 @@ function display(e) {
     .replace(/-/g, '−');
 }
 
-function curNum() { const m = expr.match(/[0-9.]*$/); return m ? m[0] : ''; }
+const isDig = c => c !== undefined && c >= '0' && c <= '9';
+const isOp = c => c !== undefined && OPS.includes(c);
+const isNum = c => c !== undefined && (isDig(c) || c === '.');
+
+// Mengubah ekspresi e pada posisi kursor p. Mengembalikan [ekspresi baru, posisi kursor baru].
+function applyKey(e, p, k) {
+  const ins = (x) => { e = e.slice(0, p) + x + e.slice(p); p += x.length; };
+  const bounds = () => {
+    let s = p; while (s > 0 && isNum(e[s - 1])) s--;
+    let t = p; while (t < e.length && isNum(e[t])) t++;
+    return [s, t];
+  };
+
+  if (k === 'C') return ['', 0];
+
+  if (k === '⌫') {
+    if (p === 0) return [e, p];
+    e = e.slice(0, p - 1) + e.slice(p);
+    p--;
+    if (e[p] === '%' && !isNum(e[p - 1])) e = e.slice(0, p) + e.slice(p + 1);
+    if (isOp(e[p - 1]) && isOp(e[p]) && !(e[p] === '-' && '×÷'.includes(e[p - 1]))) {
+      e = e.slice(0, p - 1) + e.slice(p);
+      p--;
+    }
+    if (e.length && isOp(e[0]) && e[0] !== '-') { e = e.slice(1); p = Math.max(0, p - 1); }
+    if (e[p - 1] === '%' && isNum(e[p])) { e = e.slice(0, p - 1) + e.slice(p); p--; }
+    let s = p; while (s > 0 && isNum(e[s - 1])) s--;
+    if (e[s] === '.') { e = e.slice(0, s) + '0' + e.slice(s); if (s < p) p++; }
+    return [e, p];
+  }
+
+  if (/^\d+$/.test(k)) {
+    if (e[p - 1] === '%') ins('×');
+    const [s, t] = bounds();
+    const tok = e.slice(s, t), off = p - s;
+    const dot = tok.indexOf('.');
+    const inInt = dot === -1 || off <= dot;
+    const intPart = dot === -1 ? tok : tok.slice(0, dot);
+    let add = k;
+    if (/^0+$/.test(k)) {
+      if (tok === '') add = '0';
+      else if (inInt && (intPart === '0' || off === 0)) return [e, p];
+    } else if (inInt && intPart === '0') {
+      e = e.slice(0, s) + k + e.slice(s + 1);
+      return [e, s + 1];
+    }
+    if (tok.replace('.', '').length + add.length > 15) return [e, p];
+    ins(add);
+    return [e, p];
+  }
+
+  if (k === ',') {
+    if (e[p - 1] === '%') ins('×');
+    const [s, t] = bounds();
+    const tok = e.slice(s, t);
+    if (tok.includes('.')) return [e, p];
+    ins(tok === '' || p === s ? '0.' : '.');
+    return [e, p];
+  }
+
+  if (k === '%') {
+    if (e[p] === '%' || isNum(e[p])) return [e, p];
+    if (e[p - 1] === '.') { e = e.slice(0, p - 1) + e.slice(p); p--; }
+    if (!isDig(e[p - 1])) return [e, p];
+    ins('%');
+    return [e, p];
+  }
+
+  if (OPS.includes(k)) {
+    if (e[p] === '%') p++;
+    if (e[p - 1] === '.') { e = e.slice(0, p - 1) + e.slice(p); p--; }
+    let a = p; while (a > 0 && isOp(e[a - 1])) a--;
+    let b = p; while (b < e.length && isOp(e[b])) b++;
+    if (a === 0) {
+      if (b === 0 && k === '-') return ['-' + e, 1];
+      return [e, p];
+    }
+    if (a === b) ins(k);
+    else if (k === '-' && b === p && p - a === 1 && '×÷'.includes(e[a])) ins('-');
+    else { e = e.slice(0, a) + k + e.slice(b); p = a + 1; }
+    if (e[p] === '.') e = e.slice(0, p) + '0' + e.slice(p);
+    return [e, p];
+  }
+
+  return [e, p];
+}
 
 function press(k) {
   if (k === '=') { useResult(); return; }
-  if (/^\d+$/.test(k)) {
-    if (expr.endsWith('%')) expr += '×';
-    const c = curNum();
-    if (k.length > 1 || k === '0') {
-      if (c === '0') return;
-      if (c === '') { expr += '0'; return finish(); }
-    } else if (c === '0') {
-      expr = expr.slice(0, -1);
-    }
-    if (c.replace('.', '').length + k.length > 15) return;
-    expr += k;
-  } else if (k === ',') {
-    if (expr.endsWith('%')) expr += '×';
-    const c = curNum();
-    if (c.includes('.')) return;
-    expr += c === '' ? '0.' : '.';
-  } else if (k === '%') {
-    if (/[0-9.]$/.test(expr)) {
-      if (expr.endsWith('.')) expr = expr.slice(0, -1);
-      expr += '%';
-    }
-  } else if (OPS.includes(k)) {
-    if (expr === '') { if (k === '-') expr = '-'; return finish(); }
-    if (expr === '-') return;
-    if (expr.endsWith('.')) expr = expr.slice(0, -1);
-    const last = expr.slice(-1);
-    if (OPS.includes(last)) {
-      if (k === '-' && '×÷'.includes(last)) expr += '-';
-      else expr = expr.replace(/[+\-×÷]+$/, '') + k;
-    } else expr += k;
-  } else if (k === 'C') {
-    expr = '';
-  } else if (k === '⌫') {
-    expr = expr.slice(0, -1);
-  }
+  const r = applyKey(expr, pos, k);
+  expr = r[0];
+  pos = r[1];
   finish();
 }
 
@@ -383,6 +443,7 @@ function useResult() {
   if (r.raw !== null) {
     if (!/[+\-×÷]$/.test(expr)) addHistory(expr, r.raw);
     expr = r.raw;
+    pos = expr.length;
     render();
   }
 }
@@ -401,11 +462,62 @@ if (typeof document !== 'undefined') {
       size -= 1;
       exprBox.style.fontSize = size + 'px';
     }
-    exprBox.scrollTop = exprBox.scrollHeight;
+    const caret = exprText.querySelector('.caret');
+    if (caret) {
+      const cr = caret.getBoundingClientRect(), br = exprBox.getBoundingClientRect();
+      if (cr.top < br.top) exprBox.scrollTop -= br.top - cr.top;
+      else if (cr.bottom > br.bottom) exprBox.scrollTop += cr.bottom - br.bottom;
+    } else {
+      exprBox.scrollTop = exprBox.scrollHeight;
+    }
+  }
+
+  function mkCaret() {
+    const c = document.createElement('span');
+    c.className = 'caret';
+    return c;
+  }
+
+  // Menggambar ekspresi per karakter supaya posisi kursor dan ketukan bisa dipetakan ke indeks.
+  function renderExpr() {
+    exprText.textContent = '';
+    if (expr === '') { exprText.textContent = '0'; return; }
+    const n = expr.length;
+    const sep = new Array(n).fill(false);
+    for (let i = 0; i < n; ) {
+      if (isDig(expr[i])) {
+        let j = i;
+        while (j < n && isDig(expr[j])) j++;
+        if (!(i > 0 && expr[i - 1] === '.')) {
+          for (let q = i + 1; q < j; q++) if ((j - q) % 3 === 0) sep[q] = true;
+        }
+        i = j;
+      } else i++;
+    }
+    const frag = document.createDocumentFragment();
+    for (let i = 0; i < n; i++) {
+      const ch = expr[i];
+      if (isOp(ch)) frag.appendChild(document.createTextNode('\u200B'));
+      if (i === pos) frag.appendChild(mkCaret());
+      if (sep[i]) {
+        const sp = document.createElement('span');
+        sp.className = 'c sep';
+        sp.dataset.i = String(i);
+        sp.textContent = '.';
+        frag.appendChild(sp);
+      }
+      const c = document.createElement('span');
+      c.className = 'c';
+      c.dataset.i = String(i);
+      c.textContent = ch === '.' ? ',' : ch === '-' ? '\u2212' : ch;
+      frag.appendChild(c);
+    }
+    if (pos >= n) frag.appendChild(mkCaret());
+    exprText.appendChild(frag);
   }
 
   function render() {
-    exprText.textContent = (display(expr) || '0').replace(/([+−×÷])/g, '\u200B$1');
+    renderExpr();
     const r = currentResult();
     resultEl.textContent = r.text;
     resultEl.classList.toggle('has', r.raw !== null);
@@ -424,6 +536,25 @@ if (typeof document !== 'undefined') {
   });
   document.getElementById('keys').addEventListener('contextmenu', (ev) => ev.preventDefault());
   resultEl.addEventListener('click', useResult);
+
+  // Ketuk di ekspresi untuk memindah kursor ke sela karakter terdekat.
+  exprBox.addEventListener('click', (ev) => {
+    if (expr === '') return;
+    const x = ev.clientX, y = ev.clientY;
+    let best = null, bestScore = Infinity;
+    exprText.querySelectorAll('.c').forEach((el) => {
+      const r = el.getBoundingClientRect();
+      const dy = y < r.top ? r.top - y : (y > r.bottom ? y - r.bottom : 0);
+      const dx = x < r.left ? r.left - x : (x > r.right ? x - r.right : 0);
+      const score = dy * 10000 + dx;
+      if (score < bestScore) { bestScore = score; best = { el, r }; }
+    });
+    if (!best) return;
+    let i = Number(best.el.dataset.i);
+    if (!best.el.classList.contains('sep') && x >= best.r.left + best.r.width / 2) i += 1;
+    pos = Math.min(Math.max(i, 0), expr.length);
+    render();
+  });
 
   // Tombol 0: tap menulis 0, tahan sekitar setengah detik menulis koma.
   const zeroBtn = document.querySelector('.keys button[data-k="0"]');
@@ -533,6 +664,7 @@ if (typeof document !== 'undefined') {
     const h = calcHistory[Number(b.dataset.i)];
     if (!h) return;
     expr = b.classList.contains('he') ? h.e : h.r;
+    pos = expr.length;
     closeHistory();
     render();
   });
@@ -570,7 +702,11 @@ if (typeof document !== 'undefined') {
   window.addEventListener('keydown', (ev) => {
     const k = ev.key;
     if (!histEl.hidden) { if (k === 'Escape') closeHistory(); return; }
-    if (/^[0-9]$/.test(k)) press(k);
+    if (k === 'ArrowLeft') { pos = Math.max(0, pos - 1); render(); }
+    else if (k === 'ArrowRight') { pos = Math.min(expr.length, pos + 1); render(); }
+    else if (k === 'Home') { pos = 0; render(); }
+    else if (k === 'End') { pos = expr.length; render(); }
+    else if (/^[0-9]$/.test(k)) press(k);
     else if (k === '.' || k === ',') press(',');
     else if (k === '+' || k === '-') press(k);
     else if (k === '*' || k === 'x') press('×');
@@ -599,7 +735,7 @@ if (typeof document !== 'undefined') {
   render();
 }
 
-if (typeof module !== 'undefined') module.exports = { evaluate, fmtNum, display };
+if (typeof module !== 'undefined') module.exports = { evaluate, fmtNum, display, applyKey };
 </script>
 
 <script>
